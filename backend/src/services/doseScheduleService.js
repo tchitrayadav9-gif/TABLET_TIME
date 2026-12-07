@@ -1,7 +1,8 @@
 import { Medicine } from '../models/Medicine.js';
 import { DoseLog } from '../models/DoseLog.js';
+import { getPlatformSettings } from '../models/PlatformSettings.js';
 import { env } from '../config/env.js';
-import { notifyLinkedCaregivers } from './caregiverNotificationService.js';
+import { deliverNotification, notifyLinkedCaregivers } from './notificationService.js';
 import {
   getDateStringInTimezone,
   getDayOfWeekFromDateStr,
@@ -19,7 +20,11 @@ function isMedicineScheduledOnDate(medicine, dateStr, timezone) {
     if (dateStr > endStr) return false;
   }
 
-  if (medicine.frequency === 'weekly' && Array.isArray(medicine.daysOfWeek) && medicine.daysOfWeek.length > 0) {
+  if (
+    medicine.frequency === 'weekly' &&
+    Array.isArray(medicine.daysOfWeek) &&
+    medicine.daysOfWeek.length > 0
+  ) {
     const dow = getDayOfWeekFromDateStr(dateStr);
     if (!medicine.daysOfWeek.includes(dow)) return false;
   }
@@ -27,9 +32,9 @@ function isMedicineScheduledOnDate(medicine, dateStr, timezone) {
   return true;
 }
 
-export async function ensureDailyDoseLogs(patient, targetDateStr) {
+export async function ensureDailyDoseLogs(patient, targetDateStr, now = new Date()) {
   const timezone = patient.timezone || 'Asia/Kolkata';
-  const todayStr = getDateStringInTimezone(new Date(), timezone);
+  const todayStr = getDateStringInTimezone(now, timezone);
   const dateStr = targetDateStr || todayStr;
 
   const medicines = await Medicine.find({
@@ -80,10 +85,13 @@ export async function ensureDailyDoseLogs(patient, targetDateStr) {
     await DoseLog.bulkWrite(bulkOps, { ordered: false });
   }
 
-  // Transition overdue pending / snoozed doses to missed when past grace period
+  // Transition overdue pending / snoozed doses to missed when past configurable grace period
   if (dateStr <= todayStr) {
-    const graceMs = env.defaultReminderGraceMinutes * 60 * 1000;
-    const overdueCutoff = new Date(Date.now() - graceMs);
+    const settings = await getPlatformSettings();
+    const graceMinutes =
+      settings.defaultReminderGraceMinutes || env.defaultReminderGraceMinutes || 60;
+    const graceMs = graceMinutes * 60 * 1000;
+    const overdueCutoff = new Date(now.getTime() - graceMs);
 
     const overdueDoses = await DoseLog.find({
       patientId: patient._id,
@@ -101,6 +109,18 @@ export async function ensureDailyDoseLogs(patient, targetDateStr) {
       );
 
       for (const dose of overdueDoses) {
+        await deliverNotification({
+          recipientId: patient._id,
+          recipientRole: 'patient',
+          patientId: patient._id,
+          type: 'dose_overdue',
+          title: `Overdue Dose: ${dose.medicineName}`,
+          message: `You missed ${dose.medicineName} (${dose.dosage}) scheduled at ${dose.scheduledTime}.`,
+          metadata: { doseLogId: dose._id, medicineId: dose.medicineId },
+          dedupeKey: `dose_overdue:${dose._id}:${patient._id}`,
+          pushUrl: '/schedule',
+        });
+
         await notifyLinkedCaregivers({
           patient,
           type: 'dose_overdue',

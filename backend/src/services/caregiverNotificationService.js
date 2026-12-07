@@ -1,80 +1,41 @@
-import { CaregiverLink } from '../models/CaregiverLink.js';
-import { Notification } from '../models/Notification.js';
 import { Appointment } from '../models/Appointment.js';
+import { getDateStringInTimezone, shiftDateStr } from '../utils/dateTimezone.js';
+import { notifyLinkedCaregivers } from './notificationService.js';
 
-export async function notifyLinkedCaregivers({
-  patient,
-  type,
-  title,
-  message,
-  metadata = {},
-  dedupePrefix = '',
-}) {
-  const links = await CaregiverLink.find({
-    patientId: patient._id,
-    status: 'active',
-  }).select('caregiverId');
-
-  if (!links.length) return [];
-
-  const created = [];
-  for (const link of links) {
-    const dedupeKey = dedupePrefix ? `${dedupePrefix}:${link.caregiverId}` : undefined;
-    if (dedupeKey) {
-      const result = await Notification.updateOne(
-        { dedupeKey },
-        {
-          $setOnInsert: {
-            recipientId: link.caregiverId,
-            recipientRole: 'caregiver',
-            patientId: patient._id,
-            type,
-            title,
-            message,
-            metadata,
-            dedupeKey,
-            deliveryStatus: 'delivered',
-          },
-        },
-        { upsert: true }
-      );
-      if (result.upsertedCount > 0) created.push(dedupeKey);
-    } else {
-      const doc = await Notification.create({
-        recipientId: link.caregiverId,
-        recipientRole: 'caregiver',
-        patientId: patient._id,
-        type,
-        title,
-        message,
-        metadata,
-        deliveryStatus: 'delivered',
-      });
-      created.push(doc);
-    }
-  }
-
-  return created;
-}
+export { notifyLinkedCaregivers };
 
 export async function syncApproachingAppointmentsForPatient(patient) {
-  const now = new Date();
-  const in24Hours = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+  const tz = patient.timezone || 'Asia/Kolkata';
+  const todayStr = getDateStringInTimezone(new Date(), tz);
+  const tomorrowStr = shiftDateStr(todayStr, 1);
 
-  const approaching = await Appointment.find({
+  const upcoming = await Appointment.find({
     patientId: patient._id,
     status: 'upcoming',
-    appointmentAt: { $gte: now, $lte: in24Hours },
+    date: { $in: [todayStr, tomorrowStr] },
   });
 
-  for (const appt of approaching) {
-    await notifyLinkedCaregivers({
-      patient,
-      type: 'appointment_approaching',
-      title: `Upcoming Appointment: ${patient.name}`,
-      message: `${patient.name} has an appointment with ${appt.doctorName} at ${appt.hospital} on ${appt.date} at ${appt.time}.`,
-      metadata: { appointmentId: appt._id, date: appt.date, time: appt.time },
-      dedupePrefix: `appt_24h:${appt._id}`,
-    });
+  const now = new Date();
+
+  for (const appt of upcoming) {
+    if (appt.date === tomorrowStr) {
+      await notifyLinkedCaregivers({
+        patient,
+        type: 'appointment_day_before',
+        title: `Tomorrow's Appointment: ${patient.name}`,
+        message: `${patient.name} has an appointment tomorrow with ${appt.doctorName} at ${appt.hospital} (${appt.time}).`,
+        metadata: { appointmentId: appt._id, date: appt.date, time: appt.time },
+        dedupePrefix: `appt_day_before:${appt._id}`,
+      });
+    } else if (appt.date === todayStr && appt.appointmentAt >= now) {
+      await notifyLinkedCaregivers({
+        patient,
+        type: 'appointment_same_day',
+        title: `Today's Appointment: ${patient.name}`,
+        message: `${patient.name} has an appointment today with ${appt.doctorName} at ${appt.hospital} at ${appt.time}.`,
+        metadata: { appointmentId: appt._id, date: appt.date, time: appt.time },
+        dedupePrefix: `appt_same_day:${appt._id}`,
+      });
+    }
   }
 }

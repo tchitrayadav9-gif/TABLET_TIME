@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import api, { setApiAccessToken, setUnauthorizedHandler } from '../api/axios';
+import { connectSocket, disconnectSocket } from '../utils/socketClient';
 
 const AuthContext = createContext(null);
 
@@ -17,6 +18,7 @@ export function AuthProvider({ children }) {
 
   const clearSession = useCallback(() => {
     setApiAccessToken(null);
+    disconnectSocket();
     setUser(null);
   }, []);
 
@@ -33,6 +35,7 @@ export function AuthProvider({ children }) {
         const { accessToken, user: loggedUser } = res.data.data;
         if (active && ALLOWED_ROLES.includes(loggedUser?.role)) {
           setApiAccessToken(accessToken);
+          connectSocket(accessToken);
           setUser(loggedUser);
         }
       } catch {
@@ -53,6 +56,7 @@ export function AuthProvider({ children }) {
       throw new Error('Only caregiver and admin accounts are permitted on this portal.');
     }
     setApiAccessToken(accessToken);
+    connectSocket(accessToken);
     setUser(loggedUser);
   }, []);
 

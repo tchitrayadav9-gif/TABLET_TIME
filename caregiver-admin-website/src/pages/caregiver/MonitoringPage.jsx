@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Activity, RefreshCw } from 'lucide-react';
 import api from '../../api/axios';
+import { getSocket } from '../../utils/socketClient';
 import { STATUS_STYLES, formatConfirmTime, formatTime12h } from '../../utils/formatters';
 
 export function MonitoringPage() {
@@ -35,8 +36,17 @@ export function MonitoringPage() {
   useEffect(() => {
     setLoading(true);
     loadMonitoring();
-    const timer = setInterval(loadMonitoring, 10000);
-    return () => clearInterval(timer);
+    const timer = setInterval(loadMonitoring, 15000);
+    const socket = getSocket();
+    if (socket) {
+      socket.on('dose:updated', loadMonitoring);
+    }
+    return () => {
+      clearInterval(timer);
+      if (socket) {
+        socket.off('dose:updated', loadMonitoring);
+      }
+    };
   }, [loadMonitoring]);
 
   return (

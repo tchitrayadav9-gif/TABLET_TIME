@@ -1,0 +1,141 @@
+import { useState } from 'react';
+import { NavLink, Outlet } from 'react-router-dom';
+import {
+  LayoutDashboard,
+  Users,
+  Activity,
+  Settings,
+  FileText,
+  Shield,
+  LogOut,
+  Menu,
+  X,
+} from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+
+const ADMIN_NAV = [
+  { to: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { to: '/admin/users', label: 'User Management', icon: Users },
+  { to: '/admin/monitoring', label: 'Platform Monitoring', icon: Activity },
+  { to: '/admin/settings', label: 'Settings', icon: Settings },
+  { to: '/admin/audit-logs', label: 'Audit Logs', icon: FileText },
+];
+
+export function AdminLayout() {
+  const { user, logout } = useAuth();
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  const navClass = ({ isActive }) =>
+    `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition ${
+      isActive
+        ? 'bg-sky-50 text-sky-700 border border-sky-100'
+        : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+    }`;
+
+  const renderLinks = (onSelect) =>
+    ADMIN_NAV.map((item) => {
+      const Icon = item.icon;
+      return (
+        <NavLink key={item.to} to={item.to} onClick={onSelect} className={navClass}>
+          <Icon className="h-4 w-4 shrink-0" />
+          {item.label}
+        </NavLink>
+      );
+    });
+
+  return (
+    <div className="min-h-screen bg-slate-50/70 flex flex-col lg:flex-row">
+      {/* Desktop Sidebar */}
+      <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 bg-white border-r border-slate-200/80 z-20">
+        <div className="h-16 px-5 flex items-center gap-2.5 border-b border-slate-100">
+          <div className="h-9 w-9 rounded-xl bg-sky-600 text-white flex items-center justify-center shadow-sm">
+            <Shield className="h-5 w-5" />
+          </div>
+          <div>
+            <span className="font-bold text-slate-900 tracking-tight block leading-none">
+              TABLET TIME
+            </span>
+            <span className="text-[11px] font-semibold text-emerald-700 uppercase tracking-wider">
+              Admin Console
+            </span>
+          </div>
+        </div>
+
+        <nav className="p-4 flex-1 space-y-1 overflow-y-auto">{renderLinks()}</nav>
+
+        <div className="p-4 border-t border-slate-100 space-y-3">
+          <div className="flex items-center gap-3 px-2">
+            <div className="h-9 w-9 rounded-full bg-sky-100 text-sky-700 font-bold flex items-center justify-center text-sm shrink-0">
+              {user?.name?.[0]?.toUpperCase() || 'A'}
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-slate-900 truncate">{user?.name}</p>
+              <p className="text-xs text-slate-500 truncate">{user?.email || user?.fullPhone}</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={logout}
+            className="w-full flex items-center justify-center gap-2 h-9 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            Sign Out
+          </button>
+        </div>
+      </aside>
+
+      {/* Mobile Header */}
+      <header className="lg:hidden sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200/80 px-4 h-14 flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <div className="h-8 w-8 rounded-xl bg-sky-600 text-white flex items-center justify-center">
+            <Shield className="h-4 w-4" />
+          </div>
+          <span className="font-bold text-slate-900 text-sm">TABLET TIME • Admin</span>
+        </div>
+        <button
+          type="button"
+          onClick={() => setMobileOpen(true)}
+          className="p-2 rounded-xl border border-slate-200 text-slate-700"
+        >
+          <Menu className="h-4 w-4" />
+        </button>
+      </header>
+
+      {mobileOpen && (
+        <div className="lg:hidden fixed inset-0 z-50 flex justify-end bg-slate-900/35">
+          <div className="w-72 bg-white h-full shadow-2xl p-4 flex flex-col">
+            <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+              <div>
+                <p className="font-bold text-slate-900 text-sm">{user?.name}</p>
+                <p className="text-xs text-slate-500">Administrator</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileOpen(false)}
+                className="p-2 rounded-xl text-slate-500"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <nav className="flex-1 py-4 space-y-1 overflow-y-auto">
+              {renderLinks(() => setMobileOpen(false))}
+            </nav>
+            <button
+              type="button"
+              onClick={logout}
+              className="w-full h-10 rounded-xl border border-slate-200 text-sm font-semibold text-rose-600 flex items-center justify-center gap-2"
+            >
+              <LogOut className="h-4 w-4" /> Sign Out
+            </button>
+          </div>
+        </div>
+      )}
+
+      <main className="flex-1 lg:pl-64">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6">
+          <Outlet />
+        </div>
+      </main>
+    </div>
+  );
+}

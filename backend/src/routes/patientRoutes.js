@@ -25,8 +25,11 @@ import {
   createEmergencyContact,
   deleteEmergencyContact,
   getCaregiverLinks,
+  getPatientNotifications,
   getPatientProfile,
   listEmergencyContacts,
+  markAllPatientNotificationsRead,
+  markPatientNotificationRead,
   regenerateLinkingId,
   revokeCaregiverAccess,
   updateBackupPassword,
@@ -92,5 +95,10 @@ router.put('/profile/password', updateBackupPassword);
 router.get('/caregivers', getCaregiverLinks);
 router.post('/caregivers/regenerate-id', regenerateLinkingId);
 router.delete('/caregivers/:linkId', revokeCaregiverAccess);
+
+// Notifications
+router.get('/notifications', getPatientNotifications);
+router.patch('/notifications/read-all', markAllPatientNotificationsRead);
+router.patch('/notifications/:id/read', markPatientNotificationRead);
 
 export default router;

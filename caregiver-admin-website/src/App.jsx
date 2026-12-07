@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { CaregiverLayout } from './components/CaregiverLayout';
+import { AdminLayout } from './components/AdminLayout';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { CaregiverDashboardPage } from './pages/caregiver/CaregiverDashboardPage';
@@ -13,7 +14,11 @@ import { CaregiverAppointmentsPage } from './pages/caregiver/CaregiverAppointmen
 import { CaregiverStockPage } from './pages/caregiver/CaregiverStockPage';
 import { CaregiverEmergencyPage } from './pages/caregiver/CaregiverEmergencyPage';
 import { CaregiverNotificationsPage } from './pages/caregiver/CaregiverNotificationsPage';
-import { AdminDashboardPlaceholder } from './pages/AdminDashboardPlaceholder';
+import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
+import { AdminUsersPage } from './pages/admin/AdminUsersPage';
+import { AdminMonitoringPage } from './pages/admin/AdminMonitoringPage';
+import { AdminSettingsPage } from './pages/admin/AdminSettingsPage';
+import { AdminAuditLogsPage } from './pages/admin/AdminAuditLogsPage';
 
 export default function App() {
   return (
@@ -43,13 +48,20 @@ export default function App() {
           </Route>
 
           <Route
-            path="/admin/dashboard"
+            path="/admin"
             element={
               <ProtectedRoute allowedRoles={['admin']}>
-                <AdminDashboardPlaceholder />
+                <AdminLayout />
               </ProtectedRoute>
             }
-          />
+          >
+            <Route path="dashboard" element={<AdminDashboardPage />} />
+            <Route path="users" element={<AdminUsersPage />} />
+            <Route path="monitoring" element={<AdminMonitoringPage />} />
+            <Route path="settings" element={<AdminSettingsPage />} />
+            <Route path="audit-logs" element={<AdminAuditLogsPage />} />
+          </Route>
+
           <Route path="*" element={<Navigate to="/login" replace />} />
         </Routes>
       </BrowserRouter>

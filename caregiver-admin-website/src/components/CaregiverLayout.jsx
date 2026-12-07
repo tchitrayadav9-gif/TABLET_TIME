@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/axios';
+import { getSocket } from '../utils/socketClient';
 
 const NAV_ITEMS = [
   { to: '/caregiver/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -46,9 +47,18 @@ export function CaregiverLayout() {
 
     fetchUnread();
     const interval = setInterval(fetchUnread, 15000);
+    const socket = getSocket();
+    if (socket) {
+      socket.on('notification:new', fetchUnread);
+      socket.on('dose:updated', fetchUnread);
+    }
     return () => {
       active = false;
       clearInterval(interval);
+      if (socket) {
+        socket.off('notification:new', fetchUnread);
+        socket.off('dose:updated', fetchUnread);
+      }
     };
   }, []);
 

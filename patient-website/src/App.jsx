@@ -15,6 +15,7 @@ import { StockPage } from './pages/StockPage';
 import { EmergencyContactsPage } from './pages/EmergencyContactsPage';
 import { CaregiverLinkingPage } from './pages/CaregiverLinkingPage';
 import { ProfilePage } from './pages/ProfilePage';
+import { PatientNotificationsPage } from './pages/PatientNotificationsPage';
 
 export default function App() {
   return (
@@ -42,6 +43,7 @@ export default function App() {
             <Route path="/stock" element={<StockPage />} />
             <Route path="/emergency-contacts" element={<EmergencyContactsPage />} />
             <Route path="/caregivers" element={<CaregiverLinkingPage />} />
+            <Route path="/notifications" element={<PatientNotificationsPage />} />
             <Route path="/profile" element={<ProfilePage />} />
           </Route>
 

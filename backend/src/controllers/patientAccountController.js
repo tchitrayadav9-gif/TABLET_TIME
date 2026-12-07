@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs';
 import { User } from '../models/User.js';
 import { EmergencyContact } from '../models/EmergencyContact.js';
 import { CaregiverLink } from '../models/CaregiverLink.js';
+import { Notification } from '../models/Notification.js';
 import { ApiError } from '../utils/ApiError.js';
 import { normalizeEmail } from '../utils/validators.js';
 
@@ -283,6 +284,57 @@ export async function revokeCaregiverAccess(req, res, next) {
     return res.status(200).json({
       success: true,
       message: 'Caregiver access revoked',
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function getPatientNotifications(req, res, next) {
+  try {
+    const notifications = await Notification.find({ recipientId: req.user._id })
+      .sort({ createdAt: -1 })
+      .limit(50);
+
+    const unreadCount = notifications.filter((n) => !n.isRead).length;
+
+    return res.status(200).json({
+      success: true,
+      data: { unreadCount, notifications },
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function markPatientNotificationRead(req, res, next) {
+  try {
+    const notif = await Notification.findOneAndUpdate(
+      { _id: req.params.id, recipientId: req.user._id },
+      { $set: { isRead: true, readAt: new Date() } },
+      { new: true }
+    );
+    if (!notif) {
+      throw new ApiError(404, 'Notification not found', 'NOTIFICATION_NOT_FOUND');
+    }
+    return res.status(200).json({
+      success: true,
+      data: { notification: notif },
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function markAllPatientNotificationsRead(req, res, next) {
+  try {
+    await Notification.updateMany(
+      { recipientId: req.user._id, isRead: false },
+      { $set: { isRead: true, readAt: new Date() } }
+    );
+    return res.status(200).json({
+      success: true,
+      message: 'All notifications marked as read',
     });
   } catch (err) {
     return next(err);

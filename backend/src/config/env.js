@@ -67,6 +67,13 @@ export const env = {
   },
 
   defaultReminderGraceMinutes: Number(process.env.DEFAULT_REMINDER_GRACE_MINUTES || 60),
+  schedulerIntervalMs: Number(process.env.SCHEDULER_INTERVAL_MS || 30000),
+
+  vapid: {
+    publicKey: process.env.VAPID_PUBLIC_KEY || '',
+    privateKey: process.env.VAPID_PRIVATE_KEY || '',
+    subject: process.env.VAPID_SUBJECT || 'mailto:support@tablettime.app',
+  },
 };
 
 export function validateRequiredEnv() {

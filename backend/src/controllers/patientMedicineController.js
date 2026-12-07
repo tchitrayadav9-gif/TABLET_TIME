@@ -4,7 +4,10 @@ import { Appointment } from '../models/Appointment.js';
 import { ApiError } from '../utils/ApiError.js';
 import { ensureDailyDoseLogs } from '../services/doseScheduleService.js';
 import { deleteCloudinaryImage, uploadImageBuffer } from '../services/cloudinaryService.js';
-import { notifyLinkedCaregivers } from '../services/caregiverNotificationService.js';
+import { deliverNotification, notifyLinkedCaregivers } from '../services/notificationService.js';
+import { emitDoseUpdateToLinkedCaregivers } from '../services/socketService.js';
+import { cancelOutdatedRemindersForMedicine } from '../services/schedulerService.js';
+import { Notification } from '../models/Notification.js';
 import {
   getDateStringInTimezone,
   shiftDateStr,
@@ -268,6 +271,8 @@ export async function updateMedicine(req, res, next) {
 
     await medicine.save();
 
+    await cancelOutdatedRemindersForMedicine(medicine._id);
+
     const timezone = req.user.timezone || 'Asia/Kolkata';
     const todayStr = getDateStringInTimezone(new Date(), timezone);
     await DoseLog.deleteMany({
@@ -304,6 +309,7 @@ export async function togglePauseMedicine(req, res, next) {
 
     const todayStr = getDateStringInTimezone(new Date(), req.user.timezone || 'Asia/Kolkata');
     if (medicine.isPaused) {
+      await cancelOutdatedRemindersForMedicine(medicine._id);
       await DoseLog.deleteMany({
         patientId: req.user._id,
         medicineId: medicine._id,
@@ -378,6 +384,8 @@ export async function deleteMedicine(req, res, next) {
     if (medicine.imagePublicId) {
       await deleteCloudinaryImage(medicine.imagePublicId);
     }
+
+    await cancelOutdatedRemindersForMedicine(medicine._id);
 
     const todayStr = getDateStringInTimezone(new Date(), req.user.timezone || 'Asia/Kolkata');
     await DoseLog.deleteMany({
@@ -471,6 +479,17 @@ export async function handleDoseAction(req, res, next) {
       });
 
       if (updatedMedicine && updatedMedicine.remainingStock <= updatedMedicine.lowStockThreshold) {
+        await deliverNotification({
+          recipientId: req.user._id,
+          recipientRole: 'patient',
+          patientId: req.user._id,
+          type: 'low_stock',
+          title: `Low Stock: ${updatedMedicine.name}`,
+          message: `Only ${updatedMedicine.remainingStock} ${updatedMedicine.unit}(s) of ${updatedMedicine.name} remaining.`,
+          metadata: { medicineId: updatedMedicine._id, remainingStock: updatedMedicine.remainingStock },
+          pushUrl: '/stock',
+        });
+
         await notifyLinkedCaregivers({
           patient: req.user,
           type: 'low_stock',
@@ -507,6 +526,13 @@ export async function handleDoseAction(req, res, next) {
     }
 
     await dose.populate('medicineId', 'name imageUrl dosage remainingStock lowStockThreshold isPaused');
+
+    await emitDoseUpdateToLinkedCaregivers(req.user._id, {
+      dose,
+      patientId: req.user._id,
+      patientName: req.user.name,
+      action,
+    });
 
     return res.status(200).json({
       success: true,

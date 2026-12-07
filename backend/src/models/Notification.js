@@ -27,6 +27,8 @@ const notificationSchema = new mongoose.Schema(
         'dose_overdue',
         'low_stock',
         'appointment_approaching',
+        'appointment_day_before',
+        'appointment_same_day',
         'dose_reminder',
         'system',
       ],
@@ -66,6 +68,15 @@ const notificationSchema = new mongoose.Schema(
       type: String,
       enum: ['pending', 'delivered', 'failed'],
       default: 'delivered',
+      index: true,
+    },
+    deliveryAttempts: {
+      type: Number,
+      default: 1,
+    },
+    lastError: {
+      type: String,
+      default: '',
     },
   },
   {

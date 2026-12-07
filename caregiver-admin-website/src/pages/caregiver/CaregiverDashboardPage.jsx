@@ -13,6 +13,7 @@ import {
   ArrowRight,
 } from 'lucide-react';
 import api from '../../api/axios';
+import { getSocket } from '../../utils/socketClient';
 import { STATUS_STYLES, formatConfirmTime, formatDateDisplay, formatTime12h } from '../../utils/formatters';
 
 export function CaregiverDashboardPage() {
@@ -37,8 +38,19 @@ export function CaregiverDashboardPage() {
 
   useEffect(() => {
     loadDashboard();
-    const timer = setInterval(loadDashboard, 10000);
-    return () => clearInterval(timer);
+    const timer = setInterval(loadDashboard, 15000);
+    const socket = getSocket();
+    if (socket) {
+      socket.on('dose:updated', loadDashboard);
+      socket.on('notification:new', loadDashboard);
+    }
+    return () => {
+      clearInterval(timer);
+      if (socket) {
+        socket.off('dose:updated', loadDashboard);
+        socket.off('notification:new', loadDashboard);
+      }
+    };
   }, [loadDashboard]);
 
   const handleQuickLink = async (e) => {

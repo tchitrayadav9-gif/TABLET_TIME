@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -10,12 +10,15 @@ import {
   PhoneCall,
   Users,
   UserCircle,
+  Bell,
   Plus,
   LogOut,
   Menu,
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import api from '../api/axios';
+import { getSocket } from '../utils/socketClient';
 
 const PRIMARY_NAV = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -25,6 +28,7 @@ const PRIMARY_NAV = [
 ];
 
 const SECONDARY_NAV = [
+  { to: '/notifications', label: 'Notifications', icon: Bell },
   { to: '/history', label: 'Medicine History', icon: History },
   { to: '/stock', label: 'Medicine Stock', icon: Package },
   { to: '/emergency-contacts', label: 'Emergency Contacts', icon: PhoneCall },
@@ -35,7 +39,33 @@ const SECONDARY_NAV = [
 export function PatientLayout() {
   const { user, logout } = useAuth();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
   const location = useLocation();
+
+  useEffect(() => {
+    let active = true;
+    const fetchUnread = () => {
+      api
+        .get('/patient/notifications')
+        .then((res) => {
+          if (active) setUnreadCount(res.data.data.unreadCount || 0);
+        })
+        .catch(() => {});
+    };
+    fetchUnread();
+
+    const socket = getSocket();
+    if (socket) {
+      socket.on('notification:new', fetchUnread);
+      return () => {
+        active = false;
+        socket.off('notification:new', fetchUnread);
+      };
+    }
+    return () => {
+      active = false;
+    };
+  }, [location.pathname]);
 
   const navLinkClass = ({ isActive }) =>
     `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition ${
@@ -89,7 +119,12 @@ export function PatientLayout() {
               return (
                 <NavLink key={item.to} to={item.to} className={navLinkClass}>
                   <Icon className="h-4 w-4 shrink-0" />
-                  {item.label}
+                  <span className="flex-1">{item.label}</span>
+                  {item.to === '/notifications' && unreadCount > 0 && (
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-500 text-white">
+                      {unreadCount}
+                    </span>
+                  )}
                 </NavLink>
               );
             })}
@@ -127,6 +162,18 @@ export function PatientLayout() {
         </Link>
 
         <div className="flex items-center gap-2">
+          <Link
+            to="/notifications"
+            className="relative p-2 rounded-xl border border-slate-200 text-slate-700"
+            aria-label="Notifications"
+          >
+            <Bell className="h-4 w-4" />
+            {unreadCount > 0 && (
+              <span className="absolute -top-1 -right-1 h-4 min-w-4 px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center">
+                {unreadCount}
+              </span>
+            )}
+          </Link>
           <Link
             to="/medicines/new"
             className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-semibold"
